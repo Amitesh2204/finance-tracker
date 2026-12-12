@@ -28,7 +28,9 @@ async function renderInvestmentGrowthChart(selectedYear) {
     }
   });
 
-  const ctx = document.getElementById('investmentGrowthChart').getContext('2d');
+  const chartElement = document.getElementById('investmentGrowthChart');
+  if (!chartElement) return;
+  const ctx = chartElement.getContext('2d');
   if (window.investmentChart) {
     window.investmentChart.destroy();
   }
@@ -59,6 +61,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const entries = await window.fetchEntries().catch(() => []);
   const years = [...new Set(entries.map(e => new Date(e.date).getFullYear()))];
   const yearSelect = document.getElementById('yearSelect');
+  if (!yearSelect) return;
+
   years.sort().forEach(y => {
     if (!Array.from(yearSelect.options).some(opt => opt.value == y)) {
       const opt = document.createElement('option');
@@ -68,8 +72,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Initial render
-  renderInvestmentGrowthChart(yearSelect.value);
+  // Initial render only when the chart canvas exists
+  if (document.getElementById('investmentGrowthChart')) {
+    renderInvestmentGrowthChart(yearSelect.value);
+  }
 
   // Update chart when year changes
   yearSelect.addEventListener('change', () => {

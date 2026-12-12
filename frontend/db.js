@@ -4,9 +4,29 @@
 (function () {
   'use strict';
 
-  const SYNC_SESSION_KEY = 'finance-tracker:couch-sync-credentials';
+  const config = window.__CONFIG__;
+  if (
+    !config ||
+    config.localDbName !== 'finance' ||
+    config.usersDbName !== 'finance-users' ||
+    config.storageNamespace !== 'finance-tracker' ||
+    config.couchDbName !== 'finance'
+  ) {
+    throw new Error('Production database/storage configuration is invalid.');
+  }
+
+  const STORAGE_NAMESPACE = config.storageNamespace;
+  const SYNC_SESSION_KEY = `${STORAGE_NAMESPACE}:couch-sync-credentials`;
   let financeSyncHandle = null;
   let usersSyncHandle = null;
+
+  const FINANCE_DB = 'finance';
+  const PRODUCTION_DATABASES = Object.freeze(['finance', 'finance-users']);
+
+  function hasExactProductionDatabaseSet(value) {
+    return Array.isArray(value) && value.length === PRODUCTION_DATABASES.length &&
+      value.every((name, index) => name === PRODUCTION_DATABASES[index]);
+  }
 
   function getConfig() {
     return window.__CONFIG__ || {};
@@ -63,26 +83,114 @@
     );
   }
 
-  function getRemoteUrl(dbName) {
+  function getValidatedHost() {
     const cfg = getConfig();
-    const host = String(cfg.couchHost || '')
-      .trim()
-      .replace(/^https?:\/\//i, '')
-      .replace(/\/$/, '');
+    const host = String(cfg.couchHost || '').trim().toLowerCase();
+    const approvedHosts = Array.isArray(cfg.approvedCouchHosts)
+      ? cfg.approvedCouchHosts.map(value => String(value).trim().toLowerCase())
+      : [];
 
-    const name = String(dbName || '').trim();
-
-    if (!host || !name) return null;
-
-    if (!/^[A-Za-z0-9.-]+(?::\d+)?$/.test(host)) {
-      throw new Error('Invalid CouchDB host in config.js');
+    if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.trycloudflare\.com$/.test(host) ||
+        !approvedHosts.includes(host)) {
+      throw new Error('Unapproved production CouchDB host in config.js');
     }
 
-    if (!/^[A-Za-z0-9_$()+\-\/]+$/.test(name)) {
-      throw new Error('Invalid CouchDB database name');
+    return host;
+  }
+
+  function getRemoteUrl(dbName) {
+    const host = getValidatedHost();
+    const name = String(dbName || '');
+    if (!PRODUCTION_DATABASES.includes(name)) {
+      throw new Error('Invalid production CouchDB database name');
     }
 
     return `https://${host}/${name}`;
+  }
+
+  function getValidatedIdentityUrl(remoteUrl) {
+    const cfg = getConfig();
+    const identityPath = String(cfg.couchIdentityPath || '').trim();
+    const remoteOrigin = new URL(remoteUrl).origin;
+    if (!identityPath || !identityPath.startsWith('/') || identityPath.startsWith('//') ||
+        identityPath.includes('\\') || identityPath.includes('?') || identityPath.includes('#')) {
+      throw new Error('Production CouchDB identity is not configured');
+    }
+
+    const identityUrl = new URL(identityPath, `${remoteOrigin}/`);
+    if (identityUrl.origin !== remoteOrigin || identityUrl.protocol !== 'https:' ||
+        identityUrl.username || identityUrl.password || identityUrl.search || identityUrl.hash ||
+        identityUrl.pathname !== identityPath) {
+      throw new Error('Production CouchDB identity URL is invalid');
+    }
+    return identityUrl.href;
+  }
+
+  function getValidatedSyncSnapshot(financeRequested, usersRequested) {
+    const cfg = getConfig();
+    let financeRemoteUrl = null;
+    let usersRemoteUrl = null;
+    if (financeRequested) {
+      financeRemoteUrl = getRemoteUrl(FINANCE_DB);
+    }
+    if (usersRequested) {
+      if (cfg.usersDbName !== 'finance-users') {
+        throw new Error('Production users database settings are invalid.');
+      }
+      usersRemoteUrl = getRemoteUrl(cfg.usersDbName);
+    }
+
+    const identityRemoteUrl = financeRemoteUrl || usersRemoteUrl;
+    if (!identityRemoteUrl || cfg.couchIdentity?.environment !== 'finance-tracker' ||
+        !hasExactProductionDatabaseSet(cfg.couchIdentity?.databases)) {
+      throw new Error('Production CouchDB identity is not configured');
+    }
+
+    return Object.freeze({
+      financeRemoteUrl,
+      usersRemoteUrl,
+      financeDbName: FINANCE_DB,
+      usersDbName: 'finance-users',
+      identityUrl: getValidatedIdentityUrl(identityRemoteUrl),
+      identityEnvironment: cfg.couchIdentity.environment,
+      identityDatabases: PRODUCTION_DATABASES
+    });
+  }
+
+  async function verifyProductionEndpoint(snapshot) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    let response;
+    try {
+      response = await fetch(snapshot.identityUrl, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'omit',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+    } catch (err) {
+      throw new Error('Production CouchDB identity preflight failed');
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    if (!response.ok) {
+      throw new Error('Production CouchDB identity preflight failed');
+    }
+
+    let identity;
+    try {
+      identity = await response.json();
+    } catch (err) {
+      throw new Error('Production CouchDB identity response is invalid');
+    }
+
+    if (identity?.environment !== snapshot.identityEnvironment ||
+        !hasExactProductionDatabaseSet(identity?.databases) ||
+        identity.databases.some((name, index) => name !== snapshot.identityDatabases[index])) {
+      throw new Error('Production CouchDB identity does not match configuration');
+    }
   }
 
   function getRemoteOptions(credentials) {
@@ -98,22 +206,31 @@
     return remoteOpts;
   }
 
-  // Main local finance DB.
-  // The local PouchDB name is intentionally "finance".
-  // The remote CouchDB database is configured separately via couchDbName
-  // (for example, "finance-test" in the test environment).
-  const db = new PouchDB('finance');
+  // Main local finance DB. Local and remote names must match to prevent
+  // accidental replication between test and production databases.
+  const localDbName = String(getConfig().localDbName || '').trim();
+  const remoteDbName = String(getConfig().couchDbName || '').trim();
+
+  if (!/^[a-z][a-z0-9_-]{0,62}$/.test(localDbName)) {
+    throw new Error('Missing or invalid localDbName in config.js; refusing to open a finance database.');
+  }
+
+  if (!/^[a-z][a-z0-9_-]{0,62}$/.test(remoteDbName) ||
+      localDbName !== FINANCE_DB || remoteDbName !== FINANCE_DB) {
+    throw new Error('Finance database configuration is invalid; refusing to open finance sync.');
+  }
+
+  const db = new PouchDB(localDbName);
   window.financeDB = db;
 
-  function startFinanceSync(credentials) {
+  async function startFinanceSync(credentials, snapshot) {
     const cfg = getConfig();
-    const remoteUrl = getRemoteUrl(cfg.couchDbName || 'finance');
-
-    if (!remoteUrl) {
-      setSyncStatus('not-configured', 'CouchDB host/database is not configured');
+    if (cfg.allowRemoteFinanceSync !== true) {
+      setSyncStatus('local-only', 'Remote finance sync is disabled by configuration');
       return false;
     }
 
+    const remoteUrl = snapshot.financeRemoteUrl;
     if (!credentials?.username || !credentials?.password) {
       setSyncStatus('auth-required', 'Enter the CouchDB credentials to enable sync');
       return false;
@@ -160,12 +277,12 @@
         );
       });
 
-    setSyncStatus('syncing', `Connected to ${cfg.couchDbName || 'finance'}`);
+    setSyncStatus('syncing', `Connected to ${snapshot.financeDbName}`);
     return true;
   }
 
   // Users DB
-  function initUsersDb(credentials) {
+  async function initUsersDb(credentials, snapshot) {
     try {
       const usersDb = window.financeUsersDB || new PouchDB('finance-users');
       window.financeUsersDB = usersDb;
@@ -173,21 +290,11 @@
       const cfg = getConfig();
 
       // User credentials remain local unless remote user sync is explicitly enabled.
-      if (cfg.allowRemoteUserSync !== true) {
-        console.debug(
-          'initUsersDb: remote user sync disabled by configuration; users remain local'
-        );
+      if (!snapshot || cfg.allowRemoteUserSync !== true) {
         return usersDb;
       }
 
-      const remoteUsersUrl = getRemoteUrl('finance-users');
-
-      if (!remoteUsersUrl) {
-        console.debug(
-          'initUsersDb: no remote users URL configured; users remain local'
-        );
-        return usersDb;
-      }
+      const remoteUsersUrl = snapshot.usersRemoteUrl;
 
       if (!credentials?.username || !credentials?.password) {
         console.debug(
@@ -254,7 +361,32 @@
     }
   }
 
-  function startAllSync(credentials) {
+  async function startAllSync(credentials) {
+    const cfg = getConfig();
+    const financeRequested = cfg.allowRemoteFinanceSync === true;
+    const usersRequested = cfg.allowRemoteUserSync === true;
+
+    if (!financeRequested && !usersRequested) {
+      await initUsersDb(null, null);
+      setSyncStatus('local-only', 'Remote sync is disabled by configuration');
+      return false;
+    }
+
+    let snapshot;
+    try {
+      snapshot = getValidatedSyncSnapshot(financeRequested, usersRequested);
+    } catch (err) {
+      setSyncStatus('configuration-error', 'CouchDB configuration is invalid; sync was not started');
+      return false;
+    }
+
+    try {
+      await verifyProductionEndpoint(snapshot);
+    } catch (err) {
+      setSyncStatus('configuration-error', err.message);
+      return false;
+    }
+
     if (!credentials?.username || !credentials?.password) {
       setSyncStatus(
         'auth-required',
@@ -263,10 +395,16 @@
       return false;
     }
 
-    const financeStarted = startFinanceSync(credentials);
-    initUsersDb(credentials);
+    const financeStarted = financeRequested
+      ? await startFinanceSync(credentials, snapshot)
+      : false;
+    const usersStarted = usersRequested
+      ? await initUsersDb(credentials, snapshot)
+      : false;
 
-    return financeStarted;
+    return (financeRequested || usersRequested) &&
+      (!financeRequested || financeStarted) &&
+      (!usersRequested || usersStarted);
   }
 
   window.financeSync = {
