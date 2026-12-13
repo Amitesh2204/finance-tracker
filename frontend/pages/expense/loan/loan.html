@@ -1,6 +1,7 @@
 <!doctype html>
 <html>
 <head>
+  <script src="../../../auth-guard.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Loan Tracker</title>
@@ -9,7 +10,7 @@
   <link rel="stylesheet" href="../../../ui-refinement.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
 
-  <script src="https://unpkg.com/pouchdb@7.3.1/dist/pouchdb.min.js"></script>
+  <script src="../../../vendor/pouchdb-7.3.1.min.js"></script>
   <script src="../../../config.js" defer></script>
   <script src="../../../db.js" defer></script>
   <script src="../../../app.js" defer></script>
@@ -32,7 +33,7 @@
           </ul>
         </div>
         <a href="../../investments/investments.html">📈 Investments</a>
-        <a href="../../report.html">📑 Report</a>
+        <a href="../../reports/report.html">📑 Report</a>
       </nav>
       <div class="sidebar-footer">
         <a href="../../settings.html">⚙️ Settings</a>

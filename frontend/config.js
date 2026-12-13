@@ -13,11 +13,21 @@
   // Production CouchDB configuration.
   // IMPORTANT: No CouchDB credentials belong in this file.
   window.__CONFIG__ = {
-    couchHost: 'orleans-earl-auburn-anniversary.trycloudflare.com',
+    couchHost: '',
+    approvedCouchHosts: [],
+    localDbName: 'finance',
+    usersDbName: 'finance-users',
+    storageNamespace: 'finance-tracker',
     couchDbName: 'finance',
+    couchIdentityPath: '',
+    couchIdentity: {
+      environment: 'finance-tracker',
+      databases: ['finance', 'finance-users']
+    },
     apiBase: window.__API_BASE__,
     requireLogin: true,
-    allowRemoteUserSync: false
+    allowRemoteUserSync: false,
+    allowRemoteFinanceSync: false
   };
 
   // CouchDB credentials are supplied at runtime and kept only

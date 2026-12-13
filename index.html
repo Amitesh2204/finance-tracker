@@ -7,7 +7,7 @@
   <link rel="manifest" href="frontend/manifest.json">
   <link rel="stylesheet" href="frontend/style.css">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://unpkg.com/pouchdb@7.3.1/dist/pouchdb.min.js"></script>
+  <script src="frontend/vendor/pouchdb-7.3.1.min.js"></script>
 
   <style>
     /* small local styles to make Last Transaction scrollable and layout for activity/savings charts */
@@ -308,7 +308,7 @@
   </script>
 
   <!-- Core libraries -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="frontend/vendor/chart.umd.min.js"></script>
 
   <!-- Shared DB + app logic -->
   <script src="frontend/config.js" defer></script>
@@ -382,22 +382,42 @@
         dlg?.close();
       });
 
-      form?.addEventListener('submit', event => {
+      form?.addEventListener('submit', async event => {
         event.preventDefault();
 
+        const passwordField = document.getElementById('syncPassword');
+
         try {
-          if (!window.financeSync || typeof window.financeSync.configure !== 'function') {
+          const cfg = window.__CONFIG__ || {};
+
+          if (cfg.allowRemoteFinanceSync !== true &&
+              cfg.allowRemoteUserSync !== true) {
+            passwordField.value = '';
+            alert('Remote CouchDB sync is disabled by this build. Local-only mode remains active.');
+            return;
+          }
+
+          if (!window.financeSync ||
+              typeof window.financeSync.configure !== 'function') {
             throw new Error('CouchDB sync is not available.');
           }
 
           const username = document.getElementById('syncUsername').value.trim();
-          const password = document.getElementById('syncPassword').value;
+          const password = passwordField.value;
 
-          window.financeSync.configure(username, password);
+          const started = await window.financeSync.configure(username, password);
+          passwordField.value = '';
 
-          document.getElementById('syncPassword').value = '';
+          if (started !== true) {
+            window.financeSync.clear();
+            alert('CouchDB sync did not start. Credentials were cleared; review the sync status.');
+            return;
+          }
+
           dlg?.close();
         } catch (err) {
+          passwordField.value = '';
+          try { window.financeSync?.clear(); } catch (_) {}
           alert(err.message || 'Unable to configure CouchDB sync');
         }
       });
