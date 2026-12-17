@@ -109,6 +109,13 @@
 
       <section class="sync-status-bar" id="syncStatusBar" aria-live="polite">
         <span id="financeUploadStatusText">● Local-only mode</span>
+        <span id="financeBackupStatus" role="status" aria-live="polite"></span>
+        <button type="button" id="financeBackupBtn" class="sync-config-btn">
+          Download Finance Backup (JSON)
+        </button>
+        <span id="financeBackupSecurityNotice" role="note">
+          Security: This backup contains financial records and attachments in readable, unencrypted JSON. Store it securely and do not share it or leave it in a public or shared folder.
+        </span>
         <button type="button" id="financeUploadBtn" class="sync-config-btn">
           Upload finance data
         </button>
@@ -383,6 +390,62 @@
         render(event.detail);
       });
 
+      // Download a local-only JSON backup. This does not upload or sync data.
+      const backupBtn = document.getElementById('financeBackupBtn');
+      const backupStatus = document.getElementById('financeBackupStatus');
+
+      backupBtn?.addEventListener('click', async () => {
+        if (backupBtn.disabled) return;
+
+        backupBtn.disabled = true;
+
+        try {
+          if (!window.financeBackup ||
+              typeof window.financeBackup.create !== 'function') {
+            throw new Error('Finance backup is unavailable. Please reload the app.');
+          }
+
+          if (backupStatus) {
+            backupStatus.textContent = 'Preparing local backup...';
+          }
+
+          const backup = await window.financeBackup.create();
+          const json = JSON.stringify(backup);
+
+          const blob = new Blob([json], {
+            type: 'application/json;charset=utf-8'
+          });
+
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          const timestamp = new Date().toISOString()
+            .replace(/[:.]/g, '-');
+
+          link.href = objectUrl;
+          link.download = `finance-mobile-backup-${timestamp}.json`;
+          link.style.display = 'none';
+
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+
+          setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+
+          if (backupStatus) {
+            backupStatus.textContent =
+              `Download started: ${backup.documentCount} live record(s).`;
+          }
+        } catch (err) {
+          console.error('Finance backup failed:', err);
+
+          if (backupStatus) {
+            backupStatus.textContent =
+              err?.message || 'Finance backup failed.';
+          }
+        } finally {
+          backupBtn.disabled = false;
+        }
+      });
       render(window.financeUpload?.status());
 
       btn?.addEventListener('click', () => {

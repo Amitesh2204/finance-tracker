@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finance-tracker-prod-static-v7';
+const CACHE_NAME = 'finance-tracker-prod-static-v8';
 
 const STATIC_ASSETS = [
   '',

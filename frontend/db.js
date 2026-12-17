@@ -299,6 +299,68 @@
 
   setUploadStatus('not-started', 'Finance data remains local until you start an upload.');
 
+  // --- Local finance backup: JSON export only; no remote connection or writes ---
+  let financeBackupInProgress = false;
+
+  window.financeBackup = {
+    async create() {
+      if (financeBackupInProgress) {
+        throw new Error('A finance backup is already in progress.');
+      }
+
+      financeBackupInProgress = true;
+
+      try {
+        window.dispatchEvent(new CustomEvent('finance-backup-status', {
+          detail: { state: 'reading', detail: 'Reading local finance records...' }
+        }));
+
+        // attachments:true includes attachment bodies as base64 data.
+        const result = await db.allDocs({
+          include_docs: true,
+          attachments: true
+        });
+
+        if (!result || !Array.isArray(result.rows)) {
+          throw new Error('Local finance database returned an invalid backup response.');
+        }
+
+        const documents = result.rows
+          .map(row => row.doc)
+          .filter(doc => doc && !doc._deleted);
+
+        const backup = {
+          format: 'finance-tracker-live-record-backup',
+          formatVersion: 1,
+          database: FINANCE_DB,
+          exportedAt: new Date().toISOString(),
+          documentCount: documents.length,
+          attachmentEncoding: 'base64',
+          scope: 'Live documents only. Deleted-document tombstones and internal _local documents are not included.',
+          documents
+        };
+
+        window.dispatchEvent(new CustomEvent('finance-backup-status', {
+          detail: {
+            state: 'ready',
+            detail: `Backup prepared: ${documents.length} live document(s).`
+          }
+        }));
+
+        return backup;
+      } catch (err) {
+        window.dispatchEvent(new CustomEvent('finance-backup-status', {
+          detail: {
+            state: 'failed',
+            detail: err?.message || 'Unable to read local finance records.'
+          }
+        }));
+        throw err;
+      } finally {
+        financeBackupInProgress = false;
+      }
+    }
+  };
   // --- Expose helper wrappers for entries (keeps previous behavior) ---
   window.addEntry = async function (entry) {
     try {
