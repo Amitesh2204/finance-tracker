@@ -1,5 +1,5 @@
-// db.js - Shared database functions (main finance DB + users DB sync)
-// Runtime CouchDB credentials are kept only in sessionStorage.
+// db.js - Shared local finance database and explicit finance upload.
+// Upload credentials are used only in memory for the active operation.
 
 (function () {
   'use strict';
@@ -16,72 +16,68 @@
   }
 
   const STORAGE_NAMESPACE = config.storageNamespace;
-  const SYNC_SESSION_KEY = `${STORAGE_NAMESPACE}:couch-sync-credentials`;
-  let financeSyncHandle = null;
-  let usersSyncHandle = null;
+  const LEGACY_SYNC_SESSION_KEY = `${STORAGE_NAMESPACE}:couch-sync-credentials`;
+  let activeReplication = null;
+  let uploadInProgress = false;
+  let cancelRequested = false;
 
   const FINANCE_DB = 'finance';
-  const PRODUCTION_DATABASES = Object.freeze(['finance', 'finance-users']);
-
-  function hasExactProductionDatabaseSet(value) {
-    return Array.isArray(value) && value.length === PRODUCTION_DATABASES.length &&
-      value.every((name, index) => name === PRODUCTION_DATABASES[index]);
-  }
+  const PRODUCTION_DATABASES = Object.freeze(['finance']);
 
   function getConfig() {
     return window.__CONFIG__ || {};
   }
 
-  function getStoredCredentials() {
-    try {
-      const raw = sessionStorage.getItem(SYNC_SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
-    } catch (err) {
-      console.warn('Unable to read CouchDB session credentials:', err);
-      return null;
-    }
-  }
-
-  function saveCredentials(username, password) {
-    if (!username || !password) {
-      throw new Error('CouchDB username and password are required.');
-    }
-
-    sessionStorage.setItem(
-      SYNC_SESSION_KEY,
-      JSON.stringify({ username, password })
-    );
-  }
-
-  function clearCredentials() {
-    sessionStorage.removeItem(SYNC_SESSION_KEY);
-
-    if (financeSyncHandle) {
-      try { financeSyncHandle.cancel(); } catch (err) {}
-      financeSyncHandle = null;
-    }
-
-    if (usersSyncHandle) {
-      try { usersSyncHandle.cancel(); } catch (err) {}
-      usersSyncHandle = null;
-    }
-
-    setSyncStatus('signed-out', 'CouchDB credentials cleared');
-  }
-
-  function setSyncStatus(state, detail) {
-    window.__FINANCE_SYNC_STATUS__ = {
+  function setUploadStatus(state, detail, progress = {}) {
+    window.__FINANCE_UPLOAD_STATUS__ = {
       state,
       detail: detail || '',
+      docsRead: progress.docsRead || 0,
+      docsWritten: progress.docsWritten || 0,
       at: new Date().toISOString()
     };
-
-    window.dispatchEvent(
-      new CustomEvent('finance-sync-status', {
-        detail: window.__FINANCE_SYNC_STATUS__
-      })
-    );
+    window.dispatchEvent(new CustomEvent('finance-upload-status', {
+      detail: window.__FINANCE_UPLOAD_STATUS__
+    }));
   }
+
+  try {
+    // Remove any credentials saved by the retired implicit sync workflow.
+    sessionStorage.removeItem(LEGACY_SYNC_SESSION_KEY);
+  } catch (err) {
+    // Upload credentials are never read from or written to sessionStorage.
+  }
+
+  function setFinanceDataLoadStatus(state, count, error) {
+    if (typeof document === 'undefined' || !document.body) return;
+
+    let status = document.getElementById('financeDataLoadStatus');
+    if (!status) {
+      status = document.createElement('div');
+      status.id = 'financeDataLoadStatus';
+      status.setAttribute('role', 'status');
+      status.setAttribute('aria-live', 'polite');
+      status.style.cssText = 'margin:12px 16px;padding:10px 14px;border-radius:8px;background:#172b3a;color:#ecf0f1';
+      document.body.insertBefore(status, document.body.firstChild);
+    }
+
+    if (state === 'error') {
+      status.setAttribute('role', 'alert');
+      status.style.background = '#512b2b';
+      status.textContent = 'Finance data could not be loaded. Any zero placeholders are unavailable totals, not confirmed zero balances. Reload or check local storage availability.';
+    } else {
+      status.setAttribute('role', 'status');
+      status.style.background = '#172b3a';
+      status.textContent = count === 0
+        ? 'No finance records found.'
+        : `Finance data loaded (${count} record${count === 1 ? '' : 's'}).`;
+    }
+  }
+
+  window.setFinanceDataLoadStatus = setFinanceDataLoadStatus;
+
+  const TAILSCALE_COUCH_HOST = 'desktop-precsos.tail3a0fb4.ts.net';
+  const TAILSCALE_COUCH_PORT = 8443;
 
   function getValidatedHost() {
     const cfg = getConfig();
@@ -90,9 +86,10 @@
       ? cfg.approvedCouchHosts.map(value => String(value).trim().toLowerCase())
       : [];
 
-    if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.trycloudflare\.com$/.test(host) ||
-        !approvedHosts.includes(host)) {
-      throw new Error('Unapproved production CouchDB host in config.js');
+    if (host !== TAILSCALE_COUCH_HOST ||
+        approvedHosts.length !== 1 ||
+        approvedHosts[0] !== TAILSCALE_COUCH_HOST) {
+      throw new Error('Unapproved production Tailscale CouchDB host in config.js');
     }
 
     return host;
@@ -101,96 +98,12 @@
   function getRemoteUrl(dbName) {
     const host = getValidatedHost();
     const name = String(dbName || '');
+
     if (!PRODUCTION_DATABASES.includes(name)) {
       throw new Error('Invalid production CouchDB database name');
     }
 
-    return `https://${host}/${name}`;
-  }
-
-  function getValidatedIdentityUrl(remoteUrl) {
-    const cfg = getConfig();
-    const identityPath = String(cfg.couchIdentityPath || '').trim();
-    const remoteOrigin = new URL(remoteUrl).origin;
-    if (!identityPath || !identityPath.startsWith('/') || identityPath.startsWith('//') ||
-        identityPath.includes('\\') || identityPath.includes('?') || identityPath.includes('#')) {
-      throw new Error('Production CouchDB identity is not configured');
-    }
-
-    const identityUrl = new URL(identityPath, `${remoteOrigin}/`);
-    if (identityUrl.origin !== remoteOrigin || identityUrl.protocol !== 'https:' ||
-        identityUrl.username || identityUrl.password || identityUrl.search || identityUrl.hash ||
-        identityUrl.pathname !== identityPath) {
-      throw new Error('Production CouchDB identity URL is invalid');
-    }
-    return identityUrl.href;
-  }
-
-  function getValidatedSyncSnapshot(financeRequested, usersRequested) {
-    const cfg = getConfig();
-    let financeRemoteUrl = null;
-    let usersRemoteUrl = null;
-    if (financeRequested) {
-      financeRemoteUrl = getRemoteUrl(FINANCE_DB);
-    }
-    if (usersRequested) {
-      if (cfg.usersDbName !== 'finance-users') {
-        throw new Error('Production users database settings are invalid.');
-      }
-      usersRemoteUrl = getRemoteUrl(cfg.usersDbName);
-    }
-
-    const identityRemoteUrl = financeRemoteUrl || usersRemoteUrl;
-    if (!identityRemoteUrl || cfg.couchIdentity?.environment !== 'finance-tracker' ||
-        !hasExactProductionDatabaseSet(cfg.couchIdentity?.databases)) {
-      throw new Error('Production CouchDB identity is not configured');
-    }
-
-    return Object.freeze({
-      financeRemoteUrl,
-      usersRemoteUrl,
-      financeDbName: FINANCE_DB,
-      usersDbName: 'finance-users',
-      identityUrl: getValidatedIdentityUrl(identityRemoteUrl),
-      identityEnvironment: cfg.couchIdentity.environment,
-      identityDatabases: PRODUCTION_DATABASES
-    });
-  }
-
-  async function verifyProductionEndpoint(snapshot) {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    let response;
-    try {
-      response = await fetch(snapshot.identityUrl, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        credentials: 'omit',
-        cache: 'no-store',
-        signal: controller.signal
-      });
-    } catch (err) {
-      throw new Error('Production CouchDB identity preflight failed');
-    } finally {
-      clearTimeout(timeout);
-    }
-
-    if (!response.ok) {
-      throw new Error('Production CouchDB identity preflight failed');
-    }
-
-    let identity;
-    try {
-      identity = await response.json();
-    } catch (err) {
-      throw new Error('Production CouchDB identity response is invalid');
-    }
-
-    if (identity?.environment !== snapshot.identityEnvironment ||
-        !hasExactProductionDatabaseSet(identity?.databases) ||
-        identity.databases.some((name, index) => name !== snapshot.identityDatabases[index])) {
-      throw new Error('Production CouchDB identity does not match configuration');
-    }
+    return `https://${host}:${TAILSCALE_COUCH_PORT}/${name}`;
   }
 
   function getRemoteOptions(credentials) {
@@ -223,233 +136,168 @@
   const db = new PouchDB(localDbName);
   window.financeDB = db;
 
-  async function startFinanceSync(credentials, snapshot) {
-    const cfg = getConfig();
-    if (cfg.allowRemoteFinanceSync !== true) {
-      setSyncStatus('local-only', 'Remote finance sync is disabled by configuration');
-      return false;
+  function getUploadErrorStatus(err, docsWritten) {
+    if (err && (err.status === 401 || err.status === 403 || err.name === 'unauthorized')) {
+      return { state: 'auth-failed', detail: 'CouchDB authentication failed. Check the supplied credentials.' };
     }
-
-    const remoteUrl = snapshot.financeRemoteUrl;
-    if (!credentials?.username || !credentials?.password) {
-      setSyncStatus('auth-required', 'Enter the CouchDB credentials to enable sync');
-      return false;
-    }
-
-    if (financeSyncHandle) {
-      try { financeSyncHandle.cancel(); } catch (err) {}
-    }
-
-    const remoteDB = new PouchDB(
-      remoteUrl,
-      getRemoteOptions(credentials)
-    );
-
-    financeSyncHandle = db.sync(remoteDB, {
-      live: true,
-      retry: true
-    })
-      .on('change', info => {
-        setSyncStatus(
-          'synced',
-          `Finance change replicated (${info.direction || 'sync'})`
-        );
-      })
-      .on('paused', info => {
-        setSyncStatus(
-          'synced',
-          info ? 'Finance sync waiting for changes' : 'Finance sync paused'
-        );
-      })
-      .on('active', () => {
-        setSyncStatus('syncing', 'Finance replication active');
-      })
-      .on('denied', () => {
-        setSyncStatus(
-          'error',
-          'CouchDB denied the finance replication request'
-        );
-      })
-      .on('error', () => {
-        setSyncStatus(
-          'error',
-          'Finance replication error; check CouchDB availability and credentials'
-        );
-      });
-
-    setSyncStatus('syncing', `Connected to ${snapshot.financeDbName}`);
-    return true;
+    return docsWritten > 0
+      ? { state: 'partial-failure', detail: 'Upload failed after some documents may have arrived. Retry manually to resume safely.' }
+      : { state: 'failed', detail: 'Upload failed. Check the connection and retry manually.' };
   }
 
-  // Users DB
-  async function initUsersDb(credentials, snapshot) {
+  async function uploadFinance(username, password) {
+    if (uploadInProgress) {
+      return window.__FINANCE_UPLOAD_STATUS__;
+    }
+    uploadInProgress = true;
+    cancelRequested = false;
+    let credentials = { username, password };
+    let remoteDB = null;
+    let docsWritten = 0;
+    let docsRead = 0;
+
     try {
-      const usersDb = window.financeUsersDB || new PouchDB('finance-users');
-      window.financeUsersDB = usersDb;
+      if (!username || !password) {
+        setUploadStatus('auth-required', 'Enter CouchDB credentials for this upload.');
+        return window.__FINANCE_UPLOAD_STATUS__;
+      }
 
       const cfg = getConfig();
-
-      // User credentials remain local unless remote user sync is explicitly enabled.
-      if (!snapshot || cfg.allowRemoteUserSync !== true) {
-        return usersDb;
+      if (cfg.allowRemoteFinanceSync !== false || cfg.allowRemoteUserSync !== false) {
+        throw new Error('Automatic remote sync must remain disabled.');
+      }
+      if (cfg.localDbName !== FINANCE_DB || cfg.couchDbName !== FINANCE_DB || cfg.usersDbName !== 'finance-users') {
+        throw new Error('Production database settings are invalid.');
       }
 
-      const remoteUsersUrl = snapshot.usersRemoteUrl;
-
-      if (!credentials?.username || !credentials?.password) {
-        console.debug(
-          'initUsersDb: CouchDB credentials not available; users remain local'
-        );
-        return usersDb;
+      const remoteUrl = getRemoteUrl(FINANCE_DB);
+      setUploadStatus('connecting', 'Connecting to the approved finance database.');
+      const remoteOptions = getRemoteOptions(credentials);
+      remoteDB = new PouchDB(remoteUrl, remoteOptions);
+      credentials = null;
+      const remoteInfo = await remoteDB.info();
+      if (cancelRequested) {
+        setUploadStatus('cancelled', 'Upload cancelled before replication started.');
+        return window.__FINANCE_UPLOAD_STATUS__;
       }
 
-      if (usersSyncHandle) {
-        try { usersSyncHandle.cancel(); } catch (err) {}
-        usersSyncHandle = null;
-      }
+      return await new Promise(resolve => {
+        let finished = false;
+        let conflictCount = 0;
+        let deniedCount = 0;
+        const progress = () => ({ docsRead, docsWritten });
+        const finish = (state, detail) => {
+          if (finished) return;
+          finished = true;
+          activeReplication = null;
+          setUploadStatus(state, detail, progress());
+          resolve(window.__FINANCE_UPLOAD_STATUS__);
+        };
+        const handleError = err => {
+          const failure = getUploadErrorStatus(err, docsWritten);
+          finish(failure.state, failure.detail);
+        };
 
-      const remoteUsers = new PouchDB(
-        remoteUsersUrl,
-        getRemoteOptions(credentials)
-      );
-
-      usersSyncHandle = usersDb.sync(remoteUsers, {
-        live: true,
-        retry: true
-      })
-        .on('change', info => {
-          console.debug('Users DB sync change', info);
-        })
-        .on('paused', info => {
-          console.debug(
-            'Users DB sync paused',
-            info ? 'waiting for changes' : ''
-          );
-        })
-        .on('active', () => {
-          console.debug('Users DB sync active');
-        })
-        .on('denied', () => {
-          console.warn('Users DB sync denied');
-        })
-        .on('error', err => {
-          console.error('Users DB sync error', err);
+        const replication = PouchDB.replicate(db, remoteDB, {
+          live: false,
+          retry: false,
+          conflicts: true,
+          style: 'all_docs'
         });
+        activeReplication = replication;
+        setUploadStatus('uploading', 'Uploading local finance documents.', progress());
 
-      console.debug('initUsersDb: usersDb.sync started', {
-        remoteUsersUrl,
-        hasAuth: true
+        replication
+          .on('change', info => {
+            docsRead += Number(info?.docs_read || info?.change?.docs_read || 0);
+            docsWritten += Number(info?.docs_written || info?.change?.docs_written || 0);
+            setUploadStatus('uploading', `Uploading: ${docsWritten} document(s) written.`, progress());
+          })
+          .on('denied', err => {
+            if (err?.status === 409 || err?.name === 'conflict') conflictCount += 1;
+            else deniedCount += 1;
+          })
+          .on('error', handleError)
+          .on('cancel', () => finish('cancelled', 'Upload cancelled by the user.'))
+          .on('complete', async result => {
+            if (cancelRequested || result?.status === 'cancelled') {
+              finish('cancelled', 'Upload cancelled by the user.');
+              return;
+            }
+            const errors = Array.isArray(result?.errors) ? result.errors : [];
+            const resultConflicts = errors.filter(err => err?.status === 409 || err?.name === 'conflict').length;
+            conflictCount += resultConflicts;
+            deniedCount += errors.length - resultConflicts;
+            docsRead = Math.max(docsRead, Number(result?.docs_read || 0));
+            docsWritten = Math.max(docsWritten, Number(result?.docs_written || 0));
+            activeReplication = null;
+            setUploadStatus('verifying', 'Upload finished; checking uploaded revisions for conflicts.', progress());
+
+            try {
+              const changed = await remoteDB.changes({
+                since: remoteInfo.update_seq,
+                include_docs: true,
+                conflicts: true,
+                style: 'all_docs'
+              });
+              const conflictedIds = new Set((changed.results || [])
+                .filter(row => row.doc?._conflicts?.length)
+                .map(row => row.id));
+              conflictCount = Math.max(conflictCount, conflictedIds.size);
+            } catch (err) {
+              finish('partial-failure', 'Upload finished, but conflict verification failed. Retry manually after checking CouchDB.');
+              return;
+            }
+
+            if (deniedCount > 0) {
+              finish(docsWritten > 0 ? 'partial-failure' : 'failed', 'Upload completed with rejected documents; review and retry manually.');
+            } else if (conflictCount > 0) {
+              finish('completed-with-conflicts', `Upload completed with ${conflictCount} conflict(s). No conflict was overwritten automatically.`);
+            } else {
+              finish('completed', `Upload complete. ${docsWritten} document(s) written.`);
+            }
+          });
+
+        // PouchDB replication is thenable; consume its rejection after the
+        // event handler sets the safe, user-visible failure status.
+        replication.catch(handleError);
       });
-
-      // Create a Mango index on email to speed up email lookups.
-      (async () => {
-        try {
-          if (typeof usersDb.createIndex === 'function') {
-            await usersDb.createIndex({
-              index: { fields: ['email'] }
-            }).catch(() => null);
-          }
-        } catch (err) {
-          console.warn('usersDb.createIndex failed', err);
-        }
-      })();
-
-      return usersDb;
     } catch (err) {
-      console.warn('initUsersDb failed', err);
-      return window.financeUsersDB || null;
+      const failure = getUploadErrorStatus(err, docsWritten);
+      setUploadStatus(failure.state, failure.detail, { docsRead, docsWritten });
+      return window.__FINANCE_UPLOAD_STATUS__;
+    } finally {
+      credentials = null;
+      activeReplication = null;
+      uploadInProgress = false;
+      if (remoteDB && typeof remoteDB.close === 'function') {
+        try { await remoteDB.close(); } catch (err) {}
+      }
+      remoteDB = null;
     }
   }
 
-  async function startAllSync(credentials) {
-    const cfg = getConfig();
-    const financeRequested = cfg.allowRemoteFinanceSync === true;
-    const usersRequested = cfg.allowRemoteUserSync === true;
-
-    if (!financeRequested && !usersRequested) {
-      await initUsersDb(null, null);
-      setSyncStatus('local-only', 'Remote sync is disabled by configuration');
+  window.financeUpload = {
+    upload: uploadFinance,
+    cancel() {
+      if (!uploadInProgress) return false;
+      if (window.__FINANCE_UPLOAD_STATUS__?.state === 'connecting') {
+        cancelRequested = true;
+        return true;
+      }
+      if (activeReplication && typeof activeReplication.cancel === 'function') {
+        cancelRequested = true;
+        activeReplication.cancel();
+        return true;
+      }
       return false;
-    }
-
-    let snapshot;
-    try {
-      snapshot = getValidatedSyncSnapshot(financeRequested, usersRequested);
-    } catch (err) {
-      setSyncStatus('configuration-error', 'CouchDB configuration is invalid; sync was not started');
-      return false;
-    }
-
-    try {
-      await verifyProductionEndpoint(snapshot);
-    } catch (err) {
-      setSyncStatus('configuration-error', err.message);
-      return false;
-    }
-
-    if (!credentials?.username || !credentials?.password) {
-      setSyncStatus(
-        'auth-required',
-        'Enter the CouchDB username and password to enable sync'
-      );
-      return false;
-    }
-
-    const financeStarted = financeRequested
-      ? await startFinanceSync(credentials, snapshot)
-      : false;
-    const usersStarted = usersRequested
-      ? await initUsersDb(credentials, snapshot)
-      : false;
-
-    return (financeRequested || usersRequested) &&
-      (!financeRequested || financeStarted) &&
-      (!usersRequested || usersStarted);
-  }
-
-  window.financeSync = {
-    configure(username, password) {
-      saveCredentials(username, password);
-      return startAllSync({ username, password });
     },
-
-    start() {
-      return startAllSync(getStoredCredentials());
-    },
-
-    clear() {
-      clearCredentials();
-    },
-
     status() {
-      return window.__FINANCE_SYNC_STATUS__ || {
-        state: 'not-started',
-        detail: ''
-      };
-    },
-
-    isConfigured() {
-      const cfg = getConfig();
-      return !!(cfg.couchHost && cfg.couchDbName);
-    },
-
+      return window.__FINANCE_UPLOAD_STATUS__ || { state: 'not-started', detail: '' };
+    }
   };
 
-  // Start automatically when a runtime session already exists.
-  try {
-    const credentials = getStoredCredentials();
-
-    if (credentials?.username && credentials?.password) {
-      startAllSync(credentials);
-    } else {
-      setSyncStatus(
-        'local-only',
-        'Local PouchDB mode until CouchDB credentials are supplied'
-      );
-    }
-  } catch (err) {
-    setSyncStatus('error', err.message);
-  }
+  setUploadStatus('not-started', 'Finance data remains local until you start an upload.');
 
   // --- Expose helper wrappers for entries (keeps previous behavior) ---
   window.addEntry = async function (entry) {
@@ -464,10 +312,13 @@
   window.fetchEntries = async function () {
     try {
       const result = await db.allDocs({ include_docs: true });
-      return result.rows.map(r => r.doc);
+      const entries = result.rows.map(r => r.doc);
+      setFinanceDataLoadStatus('loaded', entries.length);
+      return entries;
     } catch (err) {
       console.error('Error fetching entries:', err);
-      return [];
+      setFinanceDataLoadStatus('error', 0, err);
+      throw err;
     }
   };
 

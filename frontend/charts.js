@@ -11,7 +11,13 @@ async function getEntries() {
 
 // Finance Chart (Budget integration)
 async function renderInvestmentGrowthChart(selectedYear) {
-  const entries = await window.fetchEntries().catch(() => []);
+  let entries;
+  try {
+    entries = await window.fetchEntries();
+  } catch (err) {
+    console.warn('Unable to load entries for investment chart', err);
+    return;
+  }
   const investments = entries.filter(e => (window.isInvestmentEntry ? window.isInvestmentEntry(e) : (e.type === 'investment' || e.type === 'saving')));
 
   // Group by month for the selected year
@@ -58,7 +64,13 @@ async function renderInvestmentGrowthChart(selectedYear) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   // Populate year selector dynamically based on entries
-  const entries = await window.fetchEntries().catch(() => []);
+  let entries;
+  try {
+    entries = await window.fetchEntries();
+  } catch (err) {
+    console.warn('Unable to load entries for chart selectors', err);
+    return;
+  }
   const years = [...new Set(entries.map(e => new Date(e.date).getFullYear()))];
   const yearSelect = document.getElementById('yearSelect');
   if (!yearSelect) return;

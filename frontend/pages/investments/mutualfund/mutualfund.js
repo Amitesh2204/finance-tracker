@@ -674,7 +674,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Load existing entries from DB
   async function loadEntries() {
-    const entries = await window.fetchEntries().catch(() => []);
+    let entries;
+    try {
+      entries = await window.fetchEntries();
+    } catch (err) {
+      console.warn('Unable to load mutual fund entries', err);
+      return;
+    }
     const mfEntries = (entries || []).filter(entry => {
       if (!entry) return false;
       const type = String(entry.type || '').toLowerCase();
@@ -781,6 +787,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const mfEntries = entries.filter(entry => typeof window.isMutualFundEntry === 'function' ? window.isMutualFundEntry(entry) : (entry?.type === 'investment' && String(entry?.category || '').toLowerCase().includes('mutual')));
       updatePortfolio(mfEntries);
       renderPortfolioChart(mfEntries);
+    }).catch(err => {
+      console.warn('Unable to refresh mutual fund portfolio', err);
     });
   }
 

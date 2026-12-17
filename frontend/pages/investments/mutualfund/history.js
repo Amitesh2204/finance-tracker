@@ -320,7 +320,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       console.error('fetchEntries is not defined');
       return;
     }
-    const entries = await window.fetchEntries().catch(() => []);
+    let entries;
+    try {
+      entries = await window.fetchEntries();
+    } catch (err) {
+      console.warn('Unable to load mutual fund history entries', err);
+      return;
+    }
     // Keep only mutual fund related entries
     allEntries = entries.filter(isMutualFundEntry);
 

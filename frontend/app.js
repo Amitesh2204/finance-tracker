@@ -476,8 +476,8 @@
     sessionStorage.removeItem(USER_KEY);
     window.__CURRENT_USER__ = null;
 
-    if (window.financeSync && typeof window.financeSync.clear === 'function') {
-      window.financeSync.clear();
+    if (window.financeUpload && typeof window.financeUpload.cancel === 'function') {
+      window.financeUpload.cancel();
     }
 
     return true;
@@ -525,7 +525,8 @@
       const response = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
       if (!response.ok) throw new Error(`API request failed: ${response.status}`);
       const data = await response.json();
-      return Array.isArray(data) ? data : [];
+      if (!Array.isArray(data)) throw new Error('API returned an invalid finance entries response');
+      return data;
     } catch (err) {
       console.warn('fetchRemoteEntries failed', err);
       throw err;
@@ -540,42 +541,36 @@
       return result.rows.map(r => r.doc).filter(Boolean);
     } catch (err) {
       console.warn('fetchLocalEntries failed', err);
-      return [];
+      throw err;
     }
   }
 
   // --- Unified fetchEntries: prefer existing db.js implementation, then remote, then local, then cache ---
   async function fetchEntries() {
     if (typeof window.fetchEntries === 'function' && window.fetchEntries !== fetchEntries) {
-      try {
-        const entries = await window.fetchEntries();
-        if (Array.isArray(entries)) {
-          window.__LAST_ENTRIES__ = entries;
-          persistEntries(entries);
-        }
-        return Array.isArray(entries) ? entries : [];
-      } catch (err) {
-        console.warn('Existing window.fetchEntries failed, falling back to internal logic', err);
-      }
+      const entries = await window.fetchEntries();
+      if (!Array.isArray(entries)) throw new Error('Finance database returned an invalid entries result');
+      window.__LAST_ENTRIES__ = entries;
+      persistEntries(entries);
+      return entries;
     }
 
     const apiBaseConfigured = typeof window.__API_BASE__ === 'string' && window.__API_BASE__.trim() !== '';
     if (apiBaseConfigured) {
       try {
         const remote = await fetchRemoteEntries();
-        if (remote && remote.length) {
-          window.__LAST_ENTRIES__ = remote;
-          persistEntries(remote);
-          if (db && typeof db.bulkDocs === 'function') {
-            try {
-              const docs = remote.map(e => Object.assign({}, e, { _id: e._id || `entry:${e.type || 'txn'}:${e.date || Date.now()}:${Math.random().toString(36).slice(2,9)}` }));
-              db.bulkDocs(docs).catch(() => null);
-            } catch (syncErr) {
-              console.warn('PouchDB bulkDocs sync failed', syncErr);
-            }
+        window.__LAST_ENTRIES__ = remote;
+        persistEntries(remote);
+        if (window.setFinanceDataLoadStatus) window.setFinanceDataLoadStatus('loaded', remote.length);
+        if (db && typeof db.bulkDocs === 'function' && remote.length) {
+          try {
+            const docs = remote.map(e => Object.assign({}, e, { _id: e._id || `entry:${e.type || 'txn'}:${e.date || Date.now()}:${Math.random().toString(36).slice(2,9)}` }));
+            db.bulkDocs(docs).catch(() => null);
+          } catch (syncErr) {
+            console.warn('PouchDB bulkDocs sync failed', syncErr);
           }
-          return remote;
         }
+        return remote;
       } catch (err) {
         console.warn('Remote fetch failed, will try local sources', err);
       }
@@ -583,11 +578,10 @@
 
     if (db && typeof db.allDocs === 'function') {
       const local = await fetchLocalEntries();
-      if (local && local.length) {
-        window.__LAST_ENTRIES__ = local;
-        persistEntries(local);
-        return local;
-      }
+      window.__LAST_ENTRIES__ = local;
+      persistEntries(local);
+      if (window.setFinanceDataLoadStatus) window.setFinanceDataLoadStatus('loaded', local.length);
+      return local;
     }
 
     const cached = readStoredEntries();
@@ -1248,20 +1242,14 @@
       }
 
       const entries = await fetchEntries();
-      if (Array.isArray(entries) && entries.length) {
-        window.__LAST_ENTRIES__ = entries;
-        persistEntries(entries);
-      } else {
-        window.__LAST_ENTRIES__ = readStoredEntries();
-      }
-      await loadFinancialStats(window.__LAST_ENTRIES__ || []);
-      initSelectorsAndUI(window.__LAST_ENTRIES__ || []);
+      window.__LAST_ENTRIES__ = entries;
+      persistEntries(entries);
+      await loadFinancialStats(entries);
+      initSelectorsAndUI(entries);
     } catch (err) {
       console.warn('Initial load failed', err);
-      const cached = readStoredEntries();
-      window.__LAST_ENTRIES__ = cached;
-      await loadFinancialStats(cached);
-      initSelectorsAndUI(cached);
+      window.__LAST_ENTRIES__ = null;
+      if (window.setFinanceDataLoadStatus) window.setFinanceDataLoadStatus('error', 0, err);
     }
   });
 

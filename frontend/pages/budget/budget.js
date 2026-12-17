@@ -163,7 +163,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function loadAndRender() {
-    allEntries = await (window.fetchEntries ? window.fetchEntries() : Promise.resolve([])).catch(() => []);
+    try {
+      if (typeof window.fetchEntries !== 'function') throw new Error('Finance data loader is unavailable');
+      allEntries = await window.fetchEntries();
+    } catch (err) {
+      console.warn('Unable to load budget entries', err);
+      if (window.setFinanceDataLoadStatus) window.setFinanceDataLoadStatus('error', 0, err);
+      return;
+    }
     renderForMonth(viewMonthInput ? viewMonthInput.value || currentMonthValue() : currentMonthValue());
   }
 

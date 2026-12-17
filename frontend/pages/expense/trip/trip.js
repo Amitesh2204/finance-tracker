@@ -101,7 +101,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function loadEntries() {
     if (typeof window.fetchEntries !== 'function') return;
-    const entries = await window.fetchEntries().catch(() => []);
+    let entries;
+    try {
+      entries = await window.fetchEntries();
+    } catch (err) {
+      console.warn('Unable to load trip expense entries', err);
+      return;
+    }
     const tripEntries = entries.filter(entry => {
       const type = String(entry.type || '').toLowerCase();
       return type === 'trip' || (type === 'expense' && String(entry.category || '').toLowerCase().includes('trip'));

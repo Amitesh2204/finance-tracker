@@ -108,9 +108,9 @@
       </header>
 
       <section class="sync-status-bar" id="syncStatusBar" aria-live="polite">
-        ● Local-only mode ·
-        <button type="button" id="syncConfigureBtn" class="sync-config-btn">
-          Configure CouchDB sync
+        <span id="financeUploadStatusText">● Local-only mode</span>
+        <button type="button" id="financeUploadBtn" class="sync-config-btn">
+          Upload finance data
         </button>
       </section>
 
@@ -317,21 +317,25 @@
   <script type="module" src="frontend/app.js" defer></script>
   <script src="frontend/market-ticker.js?v=20260928-5s" defer></script>
 
-  <dialog id="syncCredentialsDialog" class="sync-dialog">
-    <form method="dialog" id="syncCredentialsForm">
-      <h3>Configure CouchDB sync</h3>
-      <p>Credentials are kept only in this browser session and are never written to <code>config.js</code>.</p>
+  <dialog id="financeUploadDialog" class="sync-dialog">
+    <form id="financeUploadForm">
+      <h3>Upload finance data</h3>
+      <p>This explicitly uploads all documents in this device's local <code>finance</code> database to the approved CouchDB finance database. The <code>finance-users</code> database is never included. Local-only documents on this device are included.</p>
+      <p>Upload is one-way and finite. Conflicts are reported for review; they are not overwritten automatically. Credentials are held only in memory for this operation.</p>
       <label>
         Username
-        <input id="syncUsername" autocomplete="username" required>
+        <input id="financeUploadUsername" autocomplete="off" required>
       </label>
       <label>
         Password
-        <input id="syncPassword" type="password" autocomplete="current-password" required>
+        <input id="financeUploadPassword" type="password" autocomplete="off" required>
       </label>
+      <p id="financeUploadProgress" role="status" aria-live="polite"></p>
+      <progress id="financeUploadProgressBar" aria-label="Finance upload progress" hidden></progress>
       <div class="sync-dialog-actions">
-        <button value="cancel" type="button" id="syncCancelBtn">Cancel</button>
-        <button value="default" type="submit">Connect &amp; sync</button>
+        <button type="button" id="financeUploadCancelBtn">Cancel / close</button>
+        <button type="button" id="financeUploadStopBtn" hidden>Cancel upload</button>
+        <button type="submit" id="financeUploadSubmitBtn">Upload finance data</button>
       </div>
     </form>
   </dialog>
@@ -339,86 +343,87 @@
   <script>
     (function () {
       const bar = document.getElementById('syncStatusBar');
-      const btn = document.getElementById('syncConfigureBtn');
-      const dlg = document.getElementById('syncCredentialsDialog');
-      const form = document.getElementById('syncCredentialsForm');
+      const btn = document.getElementById('financeUploadBtn');
+      const dlg = document.getElementById('financeUploadDialog');
+      const form = document.getElementById('financeUploadForm');
+      const progress = document.getElementById('financeUploadProgress');
+      const progressBar = document.getElementById('financeUploadProgressBar');
+      const submitBtn = document.getElementById('financeUploadSubmitBtn');
+      const stopBtn = document.getElementById('financeUploadStopBtn');
+      const usernameField = document.getElementById('financeUploadUsername');
+      const passwordField = document.getElementById('financeUploadPassword');
 
       function render(state) {
         if (!bar) return;
 
         const s = state || {};
         const labels = {
-          synced: '● Synced',
-          syncing: '◌ Syncing…',
-          'auth-required': '● Credentials required',
-          error: '● Sync error',
-          'not-configured': '● CouchDB host not configured',
-          'local-only': '● Local-only mode',
-          'signed-out': '● Sync signed out'
+          'not-started': '● Local-only mode',
+          'auth-required': '● CouchDB credentials required',
+          connecting: '◌ Connecting for one-time upload…',
+          uploading: '◌ Uploading finance data…',
+          verifying: '◌ Checking upload conflicts…',
+          completed: '● Finance upload completed',
+          'completed-with-conflicts': '● Upload completed with conflicts',
+          'auth-failed': '● Upload authentication failed',
+          failed: '● Finance upload failed',
+          'partial-failure': '● Finance upload partially failed',
+          cancelled: '● Finance upload cancelled'
         };
 
-        const text = labels[s.state] || ('● ' + (s.state || 'Ready'));
-        bar.firstChild.textContent = text + ' ';
-
-        if (btn) {
-          btn.textContent =
-            s.state === 'synced'
-              ? 'Sync settings'
-              : 'Configure CouchDB sync';
-        }
+        const text = labels[s.state] || '● Local-only mode';
+        document.getElementById('financeUploadStatusText').textContent = text;
+        if (progress) progress.textContent = s.detail || '';
+        if (progressBar) progressBar.hidden = !['uploading', 'verifying'].includes(s.state);
+        if (submitBtn) submitBtn.disabled = ['connecting', 'uploading', 'verifying'].includes(s.state);
+        if (stopBtn) stopBtn.hidden = s.state !== 'uploading';
       }
 
-      window.addEventListener('finance-sync-status', event => {
+      window.addEventListener('finance-upload-status', event => {
         render(event.detail);
       });
 
-      render(window.__FINANCE_SYNC_STATUS__);
+      render(window.financeUpload?.status());
 
       btn?.addEventListener('click', () => {
         dlg?.showModal();
       });
 
-      document.getElementById('syncCancelBtn')?.addEventListener('click', () => {
+      document.getElementById('financeUploadCancelBtn')?.addEventListener('click', () => {
+        if (['connecting', 'uploading'].includes(window.financeUpload?.status().state)) window.financeUpload.cancel();
+        usernameField.value = '';
+        passwordField.value = '';
         dlg?.close();
+      });
+
+      stopBtn?.addEventListener('click', () => window.financeUpload?.cancel());
+      dlg?.addEventListener('close', () => {
+        usernameField.value = '';
+        passwordField.value = '';
+      });
+      dlg?.addEventListener('cancel', event => {
+        if (['connecting', 'uploading'].includes(window.financeUpload?.status().state)) {
+          event.preventDefault();
+          window.financeUpload.cancel();
+        }
       });
 
       form?.addEventListener('submit', async event => {
         event.preventDefault();
 
-        const passwordField = document.getElementById('syncPassword');
-
+        const username = usernameField.value.trim();
+        const password = passwordField.value;
         try {
-          const cfg = window.__CONFIG__ || {};
-
-          if (cfg.allowRemoteFinanceSync !== true &&
-              cfg.allowRemoteUserSync !== true) {
-            passwordField.value = '';
-            alert('Remote CouchDB sync is disabled by this build. Local-only mode remains active.');
-            return;
+          if (!window.financeUpload || typeof window.financeUpload.upload !== 'function') {
+            throw new Error('Finance upload is unavailable.');
           }
-
-          if (!window.financeSync ||
-              typeof window.financeSync.configure !== 'function') {
-            throw new Error('CouchDB sync is not available.');
-          }
-
-          const username = document.getElementById('syncUsername').value.trim();
-          const password = passwordField.value;
-
-          const started = await window.financeSync.configure(username, password);
-          passwordField.value = '';
-
-          if (started !== true) {
-            window.financeSync.clear();
-            alert('CouchDB sync did not start. Credentials were cleared; review the sync status.');
-            return;
-          }
-
-          dlg?.close();
+          const result = await window.financeUpload.upload(username, password);
+          if (['completed', 'completed-with-conflicts', 'cancelled'].includes(result?.state)) dlg?.close();
         } catch (err) {
+          progress.textContent = err.message || 'Unable to start finance upload.';
+        } finally {
+          usernameField.value = '';
           passwordField.value = '';
-          try { window.financeSync?.clear(); } catch (_) {}
-          alert(err.message || 'Unable to configure CouchDB sync');
         }
       });
     })();

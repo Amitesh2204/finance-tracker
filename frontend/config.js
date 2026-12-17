@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   'use strict';
 
   const hostname = window.location.hostname || '';
@@ -13,8 +13,8 @@
   // Production CouchDB configuration.
   // IMPORTANT: No CouchDB credentials belong in this file.
   window.__CONFIG__ = {
-    couchHost: '',
-    approvedCouchHosts: [],
+    couchHost: 'desktop-precsos.tail3a0fb4.ts.net',
+    approvedCouchHosts: ['desktop-precsos.tail3a0fb4.ts.net'],
     localDbName: 'finance',
     usersDbName: 'finance-users',
     storageNamespace: 'finance-tracker',
@@ -30,6 +30,6 @@
     allowRemoteFinanceSync: false
   };
 
-  // CouchDB credentials are supplied at runtime and kept only
-  // in sessionStorage by the application.
+  // CouchDB credentials are supplied only for an explicit upload operation.
+  // The upload workflow keeps them in memory and does not persist them.
 })();

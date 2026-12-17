@@ -287,7 +287,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         entries = await (window.fetchEntries ? window.fetchEntries() : Promise.resolve([]));
       } catch (err) {
         console.warn('fetchEntries failed in investments page', err);
-        entries = [];
+        if (window.setFinanceDataLoadStatus) window.setFinanceDataLoadStatus('error', 0, err);
+        return;
       }
     }
 
@@ -318,7 +319,15 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Re-render just the table for the currently selected year/month, using
   // cached entries when available to avoid an extra fetch.
   async function refreshTableOnly() {
-    const entries = Array.isArray(window.__LAST_ENTRIES__) ? window.__LAST_ENTRIES__ : await (window.fetchEntries ? window.fetchEntries() : []);
+    let entries;
+    try {
+      entries = Array.isArray(window.__LAST_ENTRIES__)
+        ? window.__LAST_ENTRIES__
+        : await (window.fetchEntries ? window.fetchEntries() : Promise.resolve([]));
+    } catch (err) {
+      console.warn('Unable to refresh investments table', err);
+      return;
+    }
     const investments = (entries || []).filter(e => {
       const t = String(e.type || '').toLowerCase();
       const cat = String(e.category || '').toLowerCase();

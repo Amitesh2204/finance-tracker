@@ -521,8 +521,14 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
-    const entries = await window.fetchEntries().catch(() => []);
-    allEntries = entries || [];
+    let entries;
+    try {
+      entries = await window.fetchEntries();
+    } catch (err) {
+      console.warn('Unable to load expense entries', err);
+      return;
+    }
+    allEntries = entries;
 
     monthlyData = {};
 

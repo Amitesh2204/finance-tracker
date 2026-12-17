@@ -113,7 +113,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       return (entries || []).filter(e => String(e.type || '').toLowerCase() === 'loan');
     } catch (err) {
       console.warn('fetchEntries failed on Loan Tracker page', err);
-      return [];
+      if (window.setFinanceDataLoadStatus) window.setFinanceDataLoadStatus('error', 0, err);
+      throw err;
     }
   }
 
@@ -212,7 +213,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   let lastRenderedMonthKey = '';
 
   async function refreshAll() {
-    allLoans = await loadLoanEntries();
+    try {
+      allLoans = await loadLoanEntries();
+    } catch (err) {
+      return;
+    }
     renderSummary(allLoans);
     renderCurrentLoans(allLoans);
     renderOldLoans(allLoans);
