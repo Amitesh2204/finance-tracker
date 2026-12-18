@@ -118,6 +118,11 @@ test('explicit upload uses one-way finite finance replication and never targets 
   assert.equal(call.options.retry, false);
   assert.equal(call.options.conflicts, true);
   assert.equal(call.options.style, 'all_docs');
+  assert.equal(typeof call.options.filter, 'function');
+  assert.equal(call.options.filter({ _id: 'live:test', _rev: '1-live' }), true);
+  assert.equal(call.options.filter({
+    _id: 'deleted:test', _rev: '2-deleted', _deleted: true
+  }), false);
   assert.equal(harness.constructorCalls.some(item => String(item.name).includes('finance-users')), false);
   assert.equal(harness.window.__CONFIG__.allowRemoteFinanceSync, false);
   assert.equal(harness.window.__CONFIG__.allowRemoteUserSync, false);

@@ -202,7 +202,8 @@
           live: false,
           retry: false,
           conflicts: true,
-          style: 'all_docs'
+          style: 'all_docs',
+          filter: doc => !doc._deleted
         });
         activeReplication = replication;
         setUploadStatus('uploading', 'Uploading local finance documents.', progress());
@@ -238,7 +239,7 @@
                 since: remoteInfo.update_seq,
                 include_docs: true,
                 conflicts: true,
-                style: 'all_docs'
+                style: 'all_docs',
               });
               const conflictedIds = new Set((changed.results || [])
                 .filter(row => row.doc?._conflicts?.length)
