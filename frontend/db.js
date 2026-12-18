@@ -203,7 +203,7 @@
           retry: false,
           conflicts: true,
           style: 'all_docs',
-          filter: doc => !doc._deleted
+          filter: doc => !doc._deleted && doc.docType !== 'mf-market-nav' && !String(doc._id || '').startsWith('mf-market-nav:')
         });
         activeReplication = replication;
         setUploadStatus('uploading', 'Uploading local finance documents.', progress());

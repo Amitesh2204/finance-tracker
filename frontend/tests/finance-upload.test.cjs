@@ -123,6 +123,14 @@ test('explicit upload uses one-way finite finance replication and never targets 
   assert.equal(call.options.filter({
     _id: 'deleted:test', _rev: '2-deleted', _deleted: true
   }), false);
+  assert.equal(call.options.filter({
+    _id: 'mf-market-nav:153772:2026-12-18',
+    _rev: '1-nav', docType: 'mf-market-nav'
+  }), false);
+  assert.equal(call.options.filter({
+    _id: 'mf-market-nav:legacy:2026-12-18',
+    _rev: '1-legacy'
+  }), false);
   assert.equal(harness.constructorCalls.some(item => String(item.name).includes('finance-users')), false);
   assert.equal(harness.window.__CONFIG__.allowRemoteFinanceSync, false);
   assert.equal(harness.window.__CONFIG__.allowRemoteUserSync, false);

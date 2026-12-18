@@ -1,4 +1,4 @@
-// mutualfund.js - Mutual Fund page with PouchDB + CouchDB sync and month-year filter
+// mutualfund.js - Mutual Fund page with in-memory NAV history and month-year filter
 // NOTE: Requires db.js to be loaded first (finance-tracker/backend/database/js/db.js)
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -25,9 +25,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   let monthlyData = {}; // { "Jul-2026": { invested: X, profit: Y } }
   let marketHistory = [];
   let marketRefreshInProgress = false;
-  let marketChangesFeed = null;
 
-  const MARKET_DOC_PREFIX = 'mf-market-nav:';
   const MARKET_FUNDS = [
     { name: '360 ONE Multi Asset Allocation Fund (G)', schemeCode: '153772' },
     { name: 'Abakkus Small Cap Fund (G)', schemeCode: '154214' },
@@ -77,36 +75,35 @@ document.addEventListener('DOMContentLoaded', async () => {
     return new Intl.NumberFormat('en-IN', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(Number(value));
   }
 
-  async function loadMarketHistory() {
-    if (!window.financeDB || typeof window.financeDB.allDocs !== 'function') return [];
-    const result = await window.financeDB.allDocs({
-      startkey: MARKET_DOC_PREFIX,
-      endkey: `${MARKET_DOC_PREFIX}\uffff`,
-      include_docs: true
-    });
-    return result.rows.map(row => row.doc).filter(doc => doc && doc.docType === 'mf-market-nav');
-  }
-
   function renderMarketHistory() {
     if (!marketTableBody) return;
     const previousYear = marketYearFilter?.value || 'all';
-    const validHistory = marketHistory.filter(item => /^\d{4}-\d{2}-\d{2}$/.test(item.date || '') && Number.isFinite(Number(item.nav)));
-    const years = [...new Set(validHistory.map(item => item.date.slice(0, 4)))].sort((a, b) => Number(b) - Number(a));
+    const validHistory = marketHistory.filter(item =>
+      /^\d{4}-\d{2}-\d{2}$/.test(item.date || '') &&
+      Number.isFinite(Number(item.nav))
+    );
+    const years = [...new Set(validHistory.map(item => item.date.slice(0, 4)))]
+      .sort((a, b) => Number(b) - Number(a));
 
     if (marketYearFilter) {
-      marketYearFilter.innerHTML = '<option value="all">All years</option>' + years.map(year => `<option value="${year}">${year}</option>`).join('');
+      marketYearFilter.innerHTML = '<option value="all">All years</option>' +
+        years.map(year => `<option value="${year}">${year}</option>`).join('');
       marketYearFilter.value = years.includes(previousYear) ? previousYear : 'all';
     }
 
     const selectedYear = marketYearFilter?.value || 'all';
     const selectedMonth = marketMonthFilter?.value || 'all';
     const dates = [...new Set(validHistory
-      .filter(item => (selectedYear === 'all' || item.date.slice(0, 4) === selectedYear) &&
-        (selectedMonth === 'all' || item.date.slice(5, 7) === selectedMonth))
+      .filter(item =>
+        (selectedYear === 'all' || item.date.slice(0, 4) === selectedYear) &&
+        (selectedMonth === 'all' || item.date.slice(5, 7) === selectedMonth)
+      )
       .map(item => item.date))].sort().reverse();
+
     const previousDate = marketDateFilter?.value || 'all';
     if (marketDateFilter) {
-      marketDateFilter.innerHTML = '<option value="all">All dates</option>' + dates.map(date => `<option value="${date}">${formatMarketDate(date)}</option>`).join('');
+      marketDateFilter.innerHTML = '<option value="all">All dates</option>' +
+        dates.map(date => `<option value="${date}">${formatMarketDate(date)}</option>`).join('');
       marketDateFilter.value = dates.includes(previousDate) ? previousDate : 'all';
     }
 
@@ -115,88 +112,111 @@ document.addEventListener('DOMContentLoaded', async () => {
       (selectedYear === 'all' || item.date.slice(0, 4) === selectedYear) &&
       (selectedMonth === 'all' || item.date.slice(5, 7) === selectedMonth) &&
       (selectedDate === 'all' || item.date === selectedDate)
-    ).sort((a, b) => b.date.localeCompare(a.date) || a.schemeName.localeCompare(b.schemeName));
+    ).sort((a, b) =>
+      b.date.localeCompare(a.date) || a.schemeName.localeCompare(b.schemeName)
+    );
 
     marketTableBody.innerHTML = filtered.map(item => {
       const change = Number.isFinite(item.dailyChangePercent)
         ? `<span class="market-change ${item.dailyChangePercent > 0 ? 'positive' : item.dailyChangePercent < 0 ? 'negative' : ''}">${item.dailyChangePercent > 0 ? '+' : ''}${item.dailyChangePercent.toFixed(2)}%</span>`
         : '—';
       return `<tr><td>${formatMarketDate(item.date)}</td><td>${escapeHtml(item.schemeName)} <small class="market-scheme-code">${escapeHtml(item.schemeCode)}</small></td><td>${formatNav(item.nav)}</td><td>${change}</td></tr>`;
-    }).join('') || '<tr><td colspan="4">No saved NAV data for the selected period</td></tr>';
-  }
-
-  async function saveMarketSnapshot(fund, apiResult) {
-    const records = Array.isArray(apiResult?.data) ? apiResult.data : [];
-    const orderedRecords = records.map(record => ({ record, date: marketDateKey(record?.date), nav: Number(record?.nav) }))
-      .filter(item => item.date && Number.isFinite(item.nav) && item.nav > 0)
-      .sort((a, b) => b.date.localeCompare(a.date));
-    const latest = orderedRecords[0]?.record;
-    const nav = Number(latest?.nav);
-    const date = marketDateKey(latest?.date);
-    if (!date || !Number.isFinite(nav) || nav <= 0) throw new Error(`Invalid latest NAV for ${fund.name}`);
-
-    const previous = marketHistory
-      .filter(item => item.schemeCode === fund.schemeCode && item.date < date)
-      .sort((a, b) => b.date.localeCompare(a.date))[0];
-    const apiPrevious = orderedRecords.find(item => item.date < date)?.record;
-    const comparisonNav = previous?.nav ?? Number(apiPrevious?.nav);
-    const dailyChangePercent = Number.isFinite(comparisonNav) && comparisonNav > 0
-      ? ((nav - comparisonNav) / comparisonNav) * 100 : null;
-    const id = `${MARKET_DOC_PREFIX}${fund.schemeCode}:${date}`;
-    const existing = marketHistory.find(item => item._id === id);
-    const snapshot = {
-      ...(existing || {}),
-      _id: id,
-      docType: 'mf-market-nav',
-      schemeCode: fund.schemeCode,
-      schemeName: fund.name,
-      date,
-      nav,
-      dailyChangePercent,
-      fetchedAt: new Date().toISOString()
-    };
-
-    try {
-      await window.financeDB.put(snapshot);
-    } catch (error) {
-      if (error.status !== 409) throw error;
-      const current = await window.financeDB.get(id);
-      await window.financeDB.put({ ...snapshot, _rev: current._rev });
-    }
+    }).join('') || '<tr><td colspan="4">No NAV data for the selected period</td></tr>';
   }
 
   async function refreshMarketPerformance() {
     if (marketRefreshInProgress || !marketTableBody) return;
     marketRefreshInProgress = true;
-    if (marketStatus) marketStatus.textContent = 'Refreshing latest NAVs…';
+    if (marketStatus) marketStatus.textContent = 'Loading NAV history from data provider…';
 
     try {
-      marketHistory = await loadMarketHistory();
-      renderMarketHistory();
+      const previousHistory = marketHistory;
       const results = await Promise.allSettled(MARKET_FUNDS.map(async fund => {
-        // The history response lets first-time visitors calculate a daily change
-        // immediately; snapshots still use the same one-document-per-date format.
-        const response = await fetch(`https://api.mfapi.in/mf/${fund.schemeCode}`, { cache: 'no-store' });
-        if (!response.ok) throw new Error(`MFAPI returned ${response.status} for ${fund.schemeCode}`);
-        await saveMarketSnapshot(fund, await response.json());
+        const response = await fetch(
+          `https://api.mfapi.in/mf/${fund.schemeCode}`,
+          { cache: 'no-store' }
+        );
+        if (!response.ok) {
+          throw new Error(`MFAPI returned ${response.status} for ${fund.schemeCode}`);
+        }
+
+        const apiResult = await response.json();
+        const records = (Array.isArray(apiResult?.data) ? apiResult.data : [])
+          .map(record => ({
+            date: marketDateKey(record?.date),
+            nav: Number(record?.nav)
+          }))
+          .filter(item =>
+            item.date && Number.isFinite(item.nav) && item.nav > 0
+          )
+          .sort((a, b) => b.date.localeCompare(a.date));
+
+        if (!records.length) {
+          throw new Error(`No valid NAV history returned for ${fund.schemeCode}`);
+        }
+
+        return records.map((item, index) => {
+          const olderNav = records[index + 1]?.nav;
+          const dailyChangePercent =
+            Number.isFinite(olderNav) && olderNav > 0
+              ? ((item.nav - olderNav) / olderNav) * 100
+              : null;
+
+          return {
+            schemeCode: fund.schemeCode,
+            schemeName: fund.name,
+            date: item.date,
+            nav: item.nav,
+            dailyChangePercent
+          };
+        });
       }));
-      const successes = results.filter(result => result.status === 'fulfilled').length;
-      const failures = results.length - successes;
-      marketHistory = await loadMarketHistory();
+
+      const loadedHistory = [];
+      let successes = 0;
+      let failures = 0;
+
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          successes++;
+          loadedHistory.push(...result.value);
+        } else {
+          failures++;
+          const fund = MARKET_FUNDS[index];
+          console.warn(`NAV history unavailable for ${fund.schemeCode}`, result.reason);
+
+          // Keep previously loaded in-memory rows for a scheme if its refresh fails.
+          loadedHistory.push(...previousHistory.filter(
+            item => item.schemeCode === fund.schemeCode
+          ));
+        }
+      });
+
+      marketHistory = loadedHistory;
       renderMarketHistory();
+
       const checkedAt = new Date().toLocaleString('en-IN');
-      const latestNavDate = marketHistory.reduce((latest, item) => item.date > latest ? item.date : latest, '');
+      const latestNavDate = marketHistory.reduce(
+        (latest, item) => item.date > latest ? item.date : latest, ''
+      );
+
       if (marketStatus) {
-        marketStatus.textContent = `${successes}/${MARKET_FUNDS.length} schemes checked at ${checkedAt}. Latest published NAV: ${latestNavDate ? formatMarketDate(latestNavDate) : 'not available'}. ${marketHistory.length} daily NAV records saved${failures ? `; ${failures} scheme${failures === 1 ? '' : 's'} unavailable` : ''}.`;
+        marketStatus.textContent =
+          `${successes}/${MARKET_FUNDS.length} schemes loaded at ${checkedAt}. ` +
+          `Latest published NAV: ${latestNavDate ? formatMarketDate(latestNavDate) : 'not available'}. ` +
+          `${marketHistory.length} historical NAV entries available in memory` +
+          `${failures ? `; ${failures} scheme${failures === 1 ? '' : 's'} unavailable` : ''}.`;
       }
     } catch (error) {
       console.error('Failed to refresh mutual fund market performance', error);
-      if (marketStatus) marketStatus.textContent = 'Could not refresh market data. Saved NAV history remains available.';
+      renderMarketHistory();
+      if (marketStatus) {
+        marketStatus.textContent = 'Could not refresh market data. Previously loaded in-memory NAV data, if any, remains visible.';
+      }
     } finally {
       marketRefreshInProgress = false;
     }
   }
-
   function updateCards() {
     investedCard.textContent = formatINR(totalInvested);
     growthCard.textContent = formatINR(totalGrowth);
@@ -812,17 +832,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.setInterval(() => {
     if (!document.hidden) refreshMarketPerformance();
   }, 15 * 60 * 1000);
-  if (window.financeDB && typeof window.financeDB.changes === 'function') {
-    marketChangesFeed = window.financeDB.changes({ since: 'now', live: true, include_docs: true })
-      .on('change', change => {
-        if (change.doc?.docType === 'mf-market-nav') {
-          loadMarketHistory().then(history => { marketHistory = history; renderMarketHistory(); });
-        }
-      })
-      .on('error', error => console.warn('Mutual fund NAV live updates stopped', error));
-  }
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refreshMarketPerformance();
   });
-  window.addEventListener('pagehide', () => marketChangesFeed?.cancel());
 });
