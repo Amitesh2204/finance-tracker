@@ -112,78 +112,9 @@
     }
     if (!quote) throw lastError || new Error('No quote provider returned market data');
     renderQuote(item, quote);
-    try {
-      await saveQuote(item, quote);
-    } catch (error) {
-      console.warn(`Could not save ${symbol} market quote`, error);
-    }
     return true;
   }
 
-  async function saveQuote(item, quote) {
-    const db = window.financeDB;
-    if (!db || typeof db.put !== 'function') return;
-    const symbol = item.dataset.marketSymbol;
-    if (!isEndOfDaySnapshotReady(quote.timestamp)) return;
-    const date = indiaDateKey(quote.timestamp);
-    const id = `market-index:${symbol}:${date}`;
-    if (savedEndOfDayIds.has(id)) return;
-    const doc = {
-      _id: id, docType: 'market-index-quote', symbol,
-      name: item.querySelector('.market-ticker-name').textContent.trim(),
-      price: quote.price, change: quote.change, changePercent: quote.changePercent,
-      date, fetchedAt: new Date().toISOString()
-    };
-    try {
-      await db.put(doc);
-      savedEndOfDayIds.add(id);
-    } catch (error) {
-      if (error.status !== 409) throw error;
-      const current = await db.get(id);
-      await db.put({ ...doc, _rev: current._rev });
-      savedEndOfDayIds.add(id);
-    }
-  }
-
-  async function showSavedQuotes(items) {
-    const db = window.financeDB;
-    if (!db || typeof db.allDocs !== 'function') return;
-    try {
-      const result = await db.allDocs({ startkey: 'market-index:', endkey: 'market-index:\uffff', include_docs: true });
-      const latest = new Map();
-      result.rows.map(row => row.doc).filter(doc => doc?.docType === 'market-index-quote').forEach(doc => {
-        const fetchedAt = new Date(doc.fetchedAt).getTime();
-        if (Number.isFinite(fetchedAt) && isEndOfDaySnapshotReady(fetchedAt) && indiaDateKey(fetchedAt) === doc.date) {
-          savedEndOfDayIds.add(doc._id);
-        }
-        if (!latest.has(doc.symbol) || latest.get(doc.symbol).fetchedAt < doc.fetchedAt) latest.set(doc.symbol, doc);
-      });
-      items.forEach(item => {
-        const quote = latest.get(item.dataset.marketSymbol);
-        if (quote) renderQuote(item, quote);
-      });
-    } catch (error) { console.warn('Could not load saved market quotes', error); }
-  }
-
-  const savedEndOfDayIds = new Set();
-
-  function indiaDateKey(timestamp) {
-    const parts = new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
-    }).formatToParts(new Date(timestamp));
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    return `${values.year}-${values.month}-${values.day}`;
-  }
-
-  function isEndOfDaySnapshotReady(timestamp) {
-    const now = new Date();
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-    }).formatToParts(now);
-    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
-    const afterMarketClose = Number(values.hour) * 60 + Number(values.minute) >= 15 * 60 + 35;
-    return afterMarketClose && indiaDateKey(timestamp) === indiaDateKey(now.getTime());
-  }
 
   async function initializeTicker() {
     const ticker = document.getElementById('marketTicker');
@@ -191,9 +122,6 @@
     const items = [...ticker.querySelectorAll('[data-market-symbol]')];
     const updated = document.getElementById('marketTickerUpdated');
     let refreshing = false;
-    // Finish restoring saved values before the first live request so a slower
-    // PouchDB read cannot overwrite a newer quote after it has rendered.
-    await showSavedQuotes(items);
 
     async function refresh() {
       if (refreshing || document.hidden) return;

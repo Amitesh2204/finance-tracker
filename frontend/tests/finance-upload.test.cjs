@@ -131,6 +131,23 @@ test('explicit upload uses one-way finite finance replication and never targets 
     _id: 'mf-market-nav:legacy:2026-12-18',
     _rev: '1-legacy'
   }), false);
+
+  assert.equal(call.options.filter({
+    _id: 'market-index:^BSESN:2026-12-18',
+    _rev: '1-market',
+    docType: 'market-index-quote'
+  }), false);
+
+  assert.equal(call.options.filter({
+    _id: 'legacy-market-quote:2026-12-18',
+    _rev: '1-legacy',
+    docType: 'market-index-quote'
+  }), false);
+
+  assert.equal(call.options.filter({
+    _id: 'market-index:legacy:2026-12-18',
+    _rev: '1-legacy'
+  }), false);
   assert.equal(harness.constructorCalls.some(item => String(item.name).includes('finance-users')), false);
   assert.equal(harness.window.__CONFIG__.allowRemoteFinanceSync, false);
   assert.equal(harness.window.__CONFIG__.allowRemoteUserSync, false);

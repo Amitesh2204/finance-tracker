@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finance-tracker-prod-static-v8';
+const CACHE_NAME = 'finance-tracker-prod-static-v9';
 
 const STATIC_ASSETS = [
   '',
@@ -9,7 +9,6 @@ const STATIC_ASSETS = [
   'frontend/db.js',
   'frontend/app.js',
   'frontend/charts.js',
-  'frontend/market-ticker.js',
   'frontend/vendor/chart.umd.min.js',
   'frontend/vendor/chartjs-plugin-datalabels.min.js',
   'frontend/vendor/xlsx.full.min.js',
