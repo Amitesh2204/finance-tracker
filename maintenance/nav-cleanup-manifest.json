@@ -1,0 +1,528 @@
+{
+    "format":  "finance-tracker-nav-cleanup-allowlist",
+    "version":  1,
+    "database":  "finance",
+    "expectedNavCount":  104,
+    "documents":  [
+                      {
+                          "id":  "mf-market-nav:112108:2026-09-25",
+                          "rev":  "37-46f9ae40cad37c5fe156eab40e201990",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-09-28",
+                          "rev":  "1-88599624e9b5887ea19fac054b048225",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-09-29",
+                          "rev":  "4-7d38a1d3193b50c769811f796c3dd21e",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-10-01",
+                          "rev":  "12-9d6904bf1fdfa3ebfda190910069e3d2",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-10-05",
+                          "rev":  "1-a73e1c77f8eb6954aec15535260facab",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-10-14",
+                          "rev":  "1-8b9997d20f2b1d92bcdbe07404ed9880",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-10-15",
+                          "rev":  "1-335a7157dfef2eac46107172005221c0",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-10-16",
+                          "rev":  "2-b5a49383e9ed0cc89f1ddc5260b91413",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-10-30",
+                          "rev":  "2-c36d3588c1022a435fbf2fc239dc5117",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-11-16",
+                          "rev":  "2-e1fd94f117e1dd5d9a5af081ed4bb3be",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-11-26",
+                          "rev":  "1-1a5cb218a8e067fe2a356550e8d8cea4",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-12-07",
+                          "rev":  "1-2d8a5468eec4c2fe1807e6491fb83818",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-12-14",
+                          "rev":  "1-93635b3bf081179992761d54f3358382",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-12-15",
+                          "rev":  "2-70ed26234c43792622f3de1e7170691d",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:112108:2026-12-16",
+                          "rev":  "2-3ee74c3a7aaa5dd3eae1d64ee4c5cb63",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-09-25",
+                          "rev":  "37-517c2827ecd7dae76b8a190752e091a8",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-09-28",
+                          "rev":  "1-c0d700ae3b18a8074c1b05c947c6eee9",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-09-29",
+                          "rev":  "4-8e595af142d4a25d0a1327a5fb44ca81",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-10-01",
+                          "rev":  "12-e568e5b4624056b9e0f5fb8f3a9ebc0a",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-10-05",
+                          "rev":  "1-abc389e49179b35d741e1e1e9f7fe6bf",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-10-14",
+                          "rev":  "1-61773875f5b318b6565340bc4245f52c",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-10-15",
+                          "rev":  "1-7e83f7f14f9a6ca5177327a60f1834b0",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-10-16",
+                          "rev":  "2-c0e075a9e261d3af1b873cde9edb710c",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-10-30",
+                          "rev":  "4-69aff5c43e8e43afb4a06b003cf099ca",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-11-16",
+                          "rev":  "2-cbc97c242b1c7d1a16adb4a5478652c7",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-11-26",
+                          "rev":  "1-5df256b4ecf3931695ddfb6c0d057fac",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-12-07",
+                          "rev":  "1-a42445d49541dcc7f6e0254cb7afd72d",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-12-14",
+                          "rev":  "1-70c62ba6eaf081a2418ed1acdcb4890c",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-12-15",
+                          "rev":  "2-3d46f1932d71698ac92e4eca10db74b7",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:152225:2026-12-16",
+                          "rev":  "2-06a56345a4a004e2b9cd85f5d857ecb8",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-09-25",
+                          "rev":  "37-b026cefaa2587966b72bca980d61416a",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-09-28",
+                          "rev":  "1-f9326168dccb9164fe983a55920279a7",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-09-29",
+                          "rev":  "4-815ae21359747a7a97ae16a9daa9f667",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-10-01",
+                          "rev":  "12-c6ec1c2a637975aa6120d5559ce11fcb",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-10-05",
+                          "rev":  "1-f64af6de81802659a0b73458fc58d6ce",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-10-14",
+                          "rev":  "1-7f4d817585437cefa9dfe80cb6958ee7",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-10-15",
+                          "rev":  "1-c9da3197e3117080151c3f372fd95319",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-10-16",
+                          "rev":  "2-7fdbb5be2266657897e1f79acb67f9f5",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-10-30",
+                          "rev":  "4-10037c3e2409ea706fbe060f59ffa5bb",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-11-16",
+                          "rev":  "2-565d06cb35170ff8c70f06dac90b7e88",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-11-26",
+                          "rev":  "1-e18dd063a0ee801b21634e0a3e5c799c",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-12-07",
+                          "rev":  "1-b84399f79cbe5cf7b5c339c337428ecf",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-12-14",
+                          "rev":  "1-e1d99904c2257a4a6c8fdc53f53be94e",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-12-15",
+                          "rev":  "2-3f4b10ab3244cf6fd33078bced68ce0f",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153100:2026-12-16",
+                          "rev":  "2-046860ecf69c67c14fb62b156e865faa",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-09-25",
+                          "rev":  "37-c39ffa014b7abd6a01c465e4468f8615",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-09-28",
+                          "rev":  "1-391851e05c3f8204c5456481cbe00a44",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-09-29",
+                          "rev":  "4-fa7b4d79e7572277a81ed7206f1be3f0",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-10-01",
+                          "rev":  "12-1d5d53b1834ffb5ed55790d0ec8957f4",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-10-05",
+                          "rev":  "1-94d9d1415f0cac7faf705a052eecb68d",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-10-14",
+                          "rev":  "1-db94b81556ed90d00a50a5f3a8e3ef03",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-10-15",
+                          "rev":  "1-6bec1237020965d969e6a89f0dee278c",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-10-16",
+                          "rev":  "2-27303c403908389b2e0d29ccf09b027d",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-10-30",
+                          "rev":  "4-0abd3dec92e95cca9fb07105ee45de33",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-11-16",
+                          "rev":  "2-275c07e1f9d8a7bc2485cccf9dc75562",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-11-26",
+                          "rev":  "1-bb517d4cc901b38c73b83ce87bc3ac02",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-12-07",
+                          "rev":  "1-2f3ff3f238ddc03b09db054f433dcb5e",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-12-14",
+                          "rev":  "1-97e0625f8c27e34749bda39203f47cc4",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-12-15",
+                          "rev":  "2-4cccb7089df7bf9b0e4ca49eb271a8d7",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153627:2026-12-16",
+                          "rev":  "2-8efd7ea51c0fcb6c2d88f225a86bf6cd",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-09-25",
+                          "rev":  "37-cb6143c363deebf473c582bb06b700fa",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-09-28",
+                          "rev":  "1-e89a3e1b73aa12b24fd372fb17707332",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-09-29",
+                          "rev":  "4-470974e35b30574ba02c3336a62097e8",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-10-01",
+                          "rev":  "12-2c0ecad7379b314efc0d289339f63eb8",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-10-05",
+                          "rev":  "1-eb990b92ad80ff11583a78cf794590d2",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-10-14",
+                          "rev":  "1-2b0baa8b250a7930ea95c5f2a914c8e6",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-10-15",
+                          "rev":  "1-2c3d2bc28b58f81c4b93d62c078b6b04",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-10-16",
+                          "rev":  "2-643a79b0adafe988c3b06b69581b67c0",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-10-30",
+                          "rev":  "4-76363ab67e57e6d8b975f7943df93d12",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-11-16",
+                          "rev":  "2-1247f8d5947819ab7b1e6cb90bc6a595",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-11-26",
+                          "rev":  "1-05bc7ad9d734103a53ce34214f5d129d",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-12-07",
+                          "rev":  "1-82f63a03ff057d0166642d09d1f50496",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-12-14",
+                          "rev":  "1-534749178f7c5303ffe2493f62395d3d",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-12-15",
+                          "rev":  "2-3a2818cc6211a4a3dd5efdddb89b40e1",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153772:2026-12-16",
+                          "rev":  "3-9d488911b7c517755eae81a648bb9396",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-09-25",
+                          "rev":  "37-86e83df669e5bd40743e4802ab36a4a5",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-09-28",
+                          "rev":  "1-f5dfdfa828afe54b35db96832b2a0512",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-09-29",
+                          "rev":  "4-f0361b8dc60dcf2a19feaecc23d32bd4",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-10-01",
+                          "rev":  "12-c50e71d56d862424dbe2034cb4c41bfd",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-10-05",
+                          "rev":  "1-14a0dc5eb0a73c9fe34b35b0a4a05bf8",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-10-14",
+                          "rev":  "1-bf6778615b7412aec03a9c53332cc0b3",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-10-15",
+                          "rev":  "1-b4b52559d94b48603bb0efff35dc3797",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-10-16",
+                          "rev":  "2-999746431704403eec178e15dbc50a17",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-10-30",
+                          "rev":  "4-d177e650c188ec8f0dbf658488668630",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-11-16",
+                          "rev":  "2-4ff5e0e04051342cb30a5b2f43c55c1b",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-11-26",
+                          "rev":  "1-693cbf7142cdfa7be59b40fe447a67b4",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-12-07",
+                          "rev":  "1-6df2a01e172b594b4149a7d19a4e5ca2",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-12-14",
+                          "rev":  "1-edeeacec37e5f2ebb382daf8753bc79f",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-12-15",
+                          "rev":  "2-1dd6c5e39c6f9502f3a45cc71f7f9d27",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:153870:2026-12-16",
+                          "rev":  "2-f25275fb5469764dcd71ec8cc760ccf0",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-09-25",
+                          "rev":  "37-5018fa43ec04c53787694cca206333e4",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-09-28",
+                          "rev":  "1-ae8f8f1f33334d37f877dca9f1756837",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-09-29",
+                          "rev":  "4-7f0b5e2909cd8320e7ff81adfbc6a6a5",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-10-01",
+                          "rev":  "12-3fe38bc3bbdc3eb25ecb85dc09674360",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-10-05",
+                          "rev":  "1-8fdea9ae464d7519043c47ce571d7d60",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-10-14",
+                          "rev":  "1-8bb17e46b7578a256ee3ee29c6deb452",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-10-15",
+                          "rev":  "1-bb487fe8e920715af552e9253153a5ef",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-10-16",
+                          "rev":  "2-9a0daefbaebb8af79342c345180b31ea",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-10-30",
+                          "rev":  "2-8bd31cd4c24b306293f32a10f28bca55",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-11-16",
+                          "rev":  "2-f1aedb5e8ea347c589e05d35a1ac1e21",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-12-07",
+                          "rev":  "1-374b06c63d0a0be2c706b854767558fc",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-12-14",
+                          "rev":  "1-b1fd311044f79b5f8be8a1710fb19023",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-12-15",
+                          "rev":  "2-9d1ecd92f09d13f568da49993c25823a",
+                          "docType":  "mf-market-nav"
+                      },
+                      {
+                          "id":  "mf-market-nav:154214:2026-12-16",
+                          "rev":  "3-2d4312918359e52a19f227b0b714a99a",
+                          "docType":  "mf-market-nav"
+                      }
+                  ]
+}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'finance-tracker-prod-static-v9';
+const CACHE_NAME = 'finance-tracker-prod-static-v10';
 
 const STATIC_ASSETS = [
   '',
@@ -56,7 +56,10 @@ const STATIC_ASSETS = [
   'frontend/pages/investments/mutualfund/history.html',
   'frontend/pages/investments/mutualfund/history.css',
   'frontend/pages/investments/mutualfund/history.js',
-  'frontend/auth-guard.js'
+  'frontend/auth-guard.js',
+  'maintenance/nav-cleanup.html',
+  'maintenance/nav-cleanup.js',
+  'maintenance/nav-cleanup-manifest.json'
 ];
 
 const STATIC_URLS = new Set(

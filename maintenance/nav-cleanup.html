@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Finance Tracker — NAV Maintenance</title>
+  <script src="../frontend/config.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const expectedOrigin = 'https://amitesh2204.github.io';
+      const expectedPath = '/finance-tracker/maintenance/nav-cleanup.html';
+      const config = window.__CONFIG__;
+
+      if (window.location.origin !== expectedOrigin ||
+          window.location.pathname !== expectedPath) {
+        document.documentElement.innerHTML =
+          '<body><h2>Blocked: unexpected maintenance-page location.</h2></body>';
+        throw new Error('Unexpected maintenance-page origin or path.');
+      }
+
+      if (!config ||
+          config.localDbName !== 'finance' ||
+          config.usersDbName !== 'finance-users' ||
+          config.storageNamespace !== 'finance-tracker' ||
+          config.couchDbName !== 'finance' ||
+          config.allowRemoteFinanceSync !== false ||
+          config.allowRemoteUserSync !== false) {
+        document.documentElement.innerHTML =
+          '<body><h2>Blocked: production configuration check failed.</h2></body>';
+        throw new Error('Production configuration check failed.');
+      }
+
+      let currentUser = null;
+      try {
+        currentUser = JSON.parse(
+          sessionStorage.getItem('finance-tracker:current-user') || 'null'
+        );
+      } catch (_) {
+        currentUser = null;
+      }
+
+      const validUser =
+        currentUser &&
+        typeof currentUser === 'object' &&
+        (
+          (typeof currentUser.id === 'string' && currentUser.id.trim()) ||
+          (typeof currentUser.username === 'string' && currentUser.username.trim())
+        );
+
+      if (!validUser) {
+        const base = window.__APP_BASE_PATH__ || '/finance-tracker/';
+        window.location.replace(base + 'frontend/pages/login.html');
+        throw new Error('An authenticated session is required.');
+      }
+    })();
+  </script>
+  <script src="../frontend/vendor/pouchdb-7.3.1.min.js"></script>
+  <script src="../frontend/db.js"></script>
+  <script src="./nav-cleanup.js" defer></script>
+  <style>
+    :root { color-scheme: light; font-family: Arial, sans-serif; }
+    body { margin: 0; padding: 20px; background: #f3f5f8; color: #172033; }
+    main { max-width: 760px; margin: 24px auto; padding: 24px; background: white;
+           border: 1px solid #dce2ea; border-radius: 12px; }
+    h1 { font-size: 1.45rem; margin-top: 0; }
+    p { line-height: 1.5; }
+    .warning { padding: 12px; background: #fff4df; border: 1px solid #e7c77f;
+               border-radius: 8px; }
+    .status { margin: 16px 0; padding: 12px; background: #f1f4f8;
+              border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    button { padding: 12px 16px; border: 0; border-radius: 8px;
+             font-size: 1rem; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    #preflightButton { background: #175cd3; color: white; }
+    #deleteButton { background: #b42318; color: white; }
+    #reportLink { display: none; margin-left: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    code { overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Mutual Fund NAV maintenance</h1>
+    <p class="warning">
+      Temporary maintenance utility. It is intended for the authenticated
+      mobile Finance Tracker browser only. It must not be used on desktop.
+    </p>
+    <p>
+      This utility is designed to remove only the 104 NAV documents listed
+      in the verified allowlist. It must preserve all other finance records
+      and all market-index documents.
+    </p>
+    <p><strong>No deletion occurs during preflight.</strong> A separate
+      confirmation is required before any deletion begins.</p>
+
+    <div id="status" class="status" role="status" aria-live="polite">
+      Waiting for the maintenance script…
+    </div>
+
+    <div class="actions">
+      <button id="preflightButton" type="button" disabled>
+        Run read-only preflight
+      </button>
+      <button id="deleteButton" type="button" disabled>
+        Delete the 104 NAV documents
+      </button>
+      <a id="reportLink" download="finance-nav-cleanup-report.json">
+        Download cleanup report
+      </a>
+    </div>
+  </main>
+</body>
+</html>
